@@ -27,6 +27,8 @@ public final class OverlayService extends Service implements ClickSessionControl
             "com.clicktool.app.action.START_RUN";
     public static final String ACTION_EXIT =
             "com.clicktool.app.action.EXIT_SESSION";
+    public static final String EXTRA_SCRIPT_ID =
+            "com.clicktool.app.extra.SCRIPT_ID";
 
     private static final String NOTIFICATION_CHANNEL_ID = "overlay_foreground";
     private static final int NOTIFICATION_ID = 4101;
@@ -68,7 +70,8 @@ public final class OverlayService extends Service implements ClickSessionControl
         startAsForeground();
         ClickSessionController controller = ClickSessionController.getInstance();
         if (!controller.isActive()) {
-            ClickScript script = ScriptStore.load(this);
+            String scriptId = intent == null ? null : intent.getStringExtra(EXTRA_SCRIPT_ID);
+            ClickScript script = ScriptStore.findById(this, scriptId);
             boolean started = ACTION_START_EDIT.equals(action)
                     ? controller.startEditing(this, script)
                     : script != null && controller.startRunning(this, script);

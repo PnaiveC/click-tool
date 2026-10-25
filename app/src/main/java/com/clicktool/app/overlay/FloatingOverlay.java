@@ -5,6 +5,7 @@ import android.content.Context;
 import android.content.SharedPreferences;
 import android.graphics.PixelFormat;
 import android.graphics.Point;
+import android.graphics.Rect;
 import android.view.Gravity;
 import android.view.LayoutInflater;
 import android.view.MotionEvent;
@@ -23,6 +24,16 @@ public final class FloatingOverlay {
         void onPrimaryAction();
 
         void onSecondaryAction();
+
+        void onAddPoint();
+
+        void onDeletePoint();
+
+        void onChangeMarkerSize();
+
+        void onClearPoints();
+
+        void onPointSettings();
     }
 
     private static final String POSITION_PREFERENCES = "overlay_position";
@@ -46,6 +57,12 @@ public final class FloatingOverlay {
     private TextView hintView;
     private Button primaryButton;
     private Button secondaryButton;
+    private View markerTools;
+    private Button addPointButton;
+    private Button deletePointButton;
+    private Button markerSizeButton;
+    private Button clearPointsButton;
+    private Button pointSettingsButton;
     private WindowManager.LayoutParams layoutParams;
     private boolean collapsed;
 
@@ -85,6 +102,12 @@ public final class FloatingOverlay {
         hintView = overlay.findViewById(R.id.overlayHint);
         primaryButton = overlay.findViewById(R.id.primaryActionButton);
         secondaryButton = overlay.findViewById(R.id.secondaryActionButton);
+        markerTools = overlay.findViewById(R.id.markerTools);
+        addPointButton = overlay.findViewById(R.id.addPointButton);
+        deletePointButton = overlay.findViewById(R.id.deletePointButton);
+        markerSizeButton = overlay.findViewById(R.id.markerSizeButton);
+        clearPointsButton = overlay.findViewById(R.id.clearPointsButton);
+        pointSettingsButton = overlay.findViewById(R.id.pointSettingsButton);
         View dragHandle = overlay.findViewById(R.id.dragHandle);
         View collapseButton = overlay.findViewById(R.id.collapseButton);
         View closeButton = overlay.findViewById(R.id.closeButton);
@@ -94,6 +117,11 @@ public final class FloatingOverlay {
         closeButton.setOnClickListener(view -> close());
         primaryButton.setOnClickListener(view -> listener.onPrimaryAction());
         secondaryButton.setOnClickListener(view -> listener.onSecondaryAction());
+        addPointButton.setOnClickListener(view -> listener.onAddPoint());
+        deletePointButton.setOnClickListener(view -> listener.onDeletePoint());
+        markerSizeButton.setOnClickListener(view -> listener.onChangeMarkerSize());
+        clearPointsButton.setOnClickListener(view -> listener.onClearPoints());
+        pointSettingsButton.setOnClickListener(view -> listener.onPointSettings());
         installHeaderDragHandler(dragHandle);
         installCollapsedHandler(collapsedIcon);
 
@@ -159,6 +187,37 @@ public final class FloatingOverlay {
         }
         applyCollapsedState();
         resizeWindowToContent();
+    }
+
+    public void setEditingControls(
+            boolean visible,
+            String markerSizeText,
+            boolean canDelete
+    ) {
+        if (rootView == null) {
+            return;
+        }
+        markerTools.setVisibility(visible ? View.VISIBLE : View.GONE);
+        markerSizeButton.setText(markerSizeText);
+        deletePointButton.setEnabled(canDelete);
+        deletePointButton.setAlpha(canDelete ? 1f : 0.45f);
+        pointSettingsButton.setEnabled(canDelete);
+        pointSettingsButton.setAlpha(canDelete ? 1f : 0.45f);
+        resizeWindowToContent();
+    }
+
+    public Rect getBoundsOnScreen() {
+        if (rootView == null || rootView.getWidth() <= 0 || rootView.getHeight() <= 0) {
+            return null;
+        }
+        int[] location = new int[2];
+        rootView.getLocationOnScreen(location);
+        return new Rect(
+                location[0],
+                location[1],
+                location[0] + rootView.getWidth(),
+                location[1] + rootView.getHeight()
+        );
     }
 
     public boolean isCollapsed() {
