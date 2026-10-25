@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="ink">#182033</color>
+    <color name="ink_muted">#69748B</color>
+    <color name="primary">#2F6BFF</color>
+    <color name="primary_dark">#1749C6</color>
+    <color name="primary_soft">#E9EFFF</color>
+    <color name="surface">#FFFFFFFF</color>
+    <color name="surface_soft">#F3F6FC</color>
+    <color name="line">#E2E8F3</color>
+    <color name="overlay_panel">#F2151D2E</color>
+    <color name="overlay_muted">#AEBAD0</color>
+    <color name="white">#FFFFFFFF</color>
+</resources>

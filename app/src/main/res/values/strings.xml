@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">多点连点器</string>
+    <string name="accessibility_service_name">多点连点器手势服务</string>
+    <string name="accessibility_service_description">用于在用户启动脚本后注入单击手势。不会读取界面文字或内容。</string>
+
+    <string name="phase_badge">第一阶段 · 悬浮层验证</string>
+    <string name="screen_title">先把“浮在别处”跑通。</string>
+    <string name="screen_subtitle">这一步只验证悬浮条能否跨应用保留、拖动和关闭，不会产生任何点击。</string>
+    <string name="overlay_mode_title">悬浮层模式</string>
+    <string name="overlay_mode_hint">可以先切换模式，再启动测试。切换不会自动关闭已有悬浮条。</string>
+    <string name="mode_accessibility">无障碍悬浮层</string>
+    <string name="mode_accessibility_short">系统无需额外悬浮窗授权，随无障碍服务一起清理。</string>
+    <string name="mode_application">独立悬浮窗</string>
+    <string name="mode_application_short">使用前台服务，需要“显示在其他应用上层”权限。</string>
+    <string name="help_modes">查看两种模式的区别</string>
+
+    <string name="status_title">权限与运行状态</string>
+    <string name="status_checking">正在检查权限…</string>
+    <string name="status_accessibility_on">无障碍：已开启并连接</string>
+    <string name="status_accessibility_enabled_not_connected">无障碍：已开启，服务尚未连接</string>
+    <string name="status_accessibility_off">无障碍：未开启</string>
+    <string name="status_overlay_on">悬浮窗权限：已授予</string>
+    <string name="status_overlay_off">悬浮窗权限：未授予</string>
+    <string name="status_notification_on">通知权限：已授予</string>
+    <string name="status_notification_off">通知权限：未授予，前台服务通知可能不可见</string>
+    <string name="status_notification_not_needed">通知权限：Android 13 以下无需申请</string>
+    <string name="status_idle">测试悬浮条：未显示</string>
+    <string name="status_active_accessibility">测试悬浮条：正在通过无障碍层显示</string>
+    <string name="status_active_application">测试悬浮条：正在通过独立悬浮窗显示</string>
+
+    <string name="flow_title">本次测试流程</string>
+    <string name="flow_step_1">1  检查所选模式的权限</string>
+    <string name="flow_step_2">2  点击启动，连点器退到后台</string>
+    <string name="flow_step_3">3  打开任意其它应用，悬浮条应保持显示</string>
+    <string name="flow_step_4">4  拖动顶部区域移动，点击 × 关闭</string>
+
+    <string name="start_overlay_test">启动测试悬浮条</string>
+    <string name="stop_overlay_test">关闭当前悬浮条</string>
+    <string name="phase_one_note">X 关闭表示退出测试会话。第一阶段没有开始/停止点击功能。</string>
+    <string name="accessibility_settings_hint">请系统设置中开启“多点连点器手势服务”，完成后返回。</string>
+    <string name="overlay_settings_hint">请允许“显示在其他应用上层”，完成后返回。</string>
+    <string name="accessibility_connecting">无障碍服务正在连接，请稍候重试。</string>
+    <string name="start_unavailable">悬浮条未能启动，请检查权限后重试。</string>
+    <string name="notification_denied_hint">通知权限未授予，独立悬浮窗仍可显示，但通知栏关闭入口不可见。</string>
+    <string name="overlay_permission_denied">悬浮窗权限未授予，无法启动独立悬浮窗。</string>
+    <string name="close_existing_overlay_first">已有测试悬浮条，请先关闭当前悬浮条。</string>
+    <string name="service_started">悬浮条测试已启动，正在退到后台。</string>
+    <string name="overlay_closed">悬浮条已关闭。</string>
+
+    <string name="help_title">悬浮层模式说明</string>
+    <string name="help_body">无障碍悬浮层\n不需要额外的“显示在其他应用上层”权限；无障碍服务关闭时，悬浮层会自动清理。缺点是必须先开启无障碍服务，且悬浮层与无障碍服务生命周期绑定。\n\n独立悬浮窗\n通过前台服务显示普通应用悬浮窗，生命周期相对独立。缺点是还需要悬浮窗权限、前台服务通知，并更容易受到厂商后台策略影响。点击注入最终仍然依赖无障碍服务。\n\n注意：系统设置、银行类等应用可以主动隐藏普通应用悬浮窗。这是系统安全行为，独立悬浮窗模式无法绕过；无障碍悬浮层通常仍可显示。\n\n第一阶段只验证显示、拖动和关闭，不派发点击。</string>
+    <string name="ok">知道了</string>
+    <string name="permission_lines">%1$s\n%2$s</string>
+
+    <string name="overlay_title">悬浮条测试</string>
+    <string name="overlay_subtitle">阶段 1 · 不执行点击</string>
+    <string name="overlay_drag_hint">拖动顶部区域移动</string>
+    <string name="overlay_close_description">关闭悬浮条</string>
+    <string name="overlay_close_symbol">×</string>
+    <string name="notification_channel_name">悬浮条测试</string>
+    <string name="notification_channel_description">显示独立悬浮窗时保持前台服务运行</string>
+    <string name="notification_title">多点连点器悬浮条运行中</string>
+    <string name="notification_text">阶段 1 · 仅验证悬浮层，不执行点击</string>
+    <string name="notification_stop">关闭悬浮条</string>
+</resources>
