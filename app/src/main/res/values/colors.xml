@@ -5,6 +5,7 @@
     <color name="primary">#2F6BFF</color>
     <color name="primary_dark">#1749C6</color>
     <color name="primary_soft">#E9EFFF</color>
+    <color name="marker_always">#FF8A3D</color>
     <color name="surface">#FFFFFFFF</color>
     <color name="surface_soft">#F3F6FC</color>
     <color name="line">#E2E8F3</color>

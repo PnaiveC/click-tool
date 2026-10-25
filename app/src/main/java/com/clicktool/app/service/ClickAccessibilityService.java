@@ -8,10 +8,13 @@ import android.content.res.Configuration;
 import android.graphics.Path;
 import android.view.accessibility.AccessibilityEvent;
 import android.view.accessibility.AccessibilityNodeInfo;
+import android.view.accessibility.AccessibilityWindowInfo;
 
 import com.clicktool.app.ClickScript;
 import com.clicktool.app.OverlayMode;
 import com.clicktool.app.session.ClickSessionController;
+
+import java.util.List;
 
 public final class ClickAccessibilityService extends AccessibilityService
         implements ClickSessionController.Host {
@@ -47,12 +50,14 @@ public final class ClickAccessibilityService extends AccessibilityService
         String value = packageName.toString();
         if (value.equals(getPackageName())) {
             String activePackage = readActiveWindowPackage();
-            value = activePackage != null && !activePackage.equals(getPackageName())
-                    ? activePackage
-                    : null;
+            if (activePackage != null && !activePackage.equals(getPackageName())) {
+                publishForegroundPackage(activePackage);
+            } else if (isOwnActivityWindowActive()) {
+                publishForegroundPackage(null);
+            }
+            return;
         }
-        foregroundPackage = value;
-        ClickSessionController.getInstance().onForegroundPackageChanged(value);
+        publishForegroundPackage(value);
     }
 
     @Override
@@ -77,13 +82,41 @@ public final class ClickAccessibilityService extends AccessibilityService
     public String getCurrentForegroundPackage() {
         String activePackage = readActiveWindowPackage();
         if (activePackage != null) {
-            if (activePackage.equals(getPackageName())) {
-                return null;
+            if (!activePackage.equals(getPackageName())) {
+                foregroundPackage = activePackage;
             }
-            foregroundPackage = activePackage;
-            return activePackage;
         }
         return foregroundPackage;
+    }
+
+    private void publishForegroundPackage(String packageName) {
+        foregroundPackage = packageName;
+        ClickSessionController.getInstance().onForegroundPackageChanged(packageName);
+    }
+
+    private boolean isOwnActivityWindowActive() {
+        List<AccessibilityWindowInfo> windows = getWindows();
+        if (windows == null) {
+            return false;
+        }
+        for (AccessibilityWindowInfo window : windows) {
+            if (!window.isActive()
+                    || window.getType() != AccessibilityWindowInfo.TYPE_APPLICATION) {
+                continue;
+            }
+            AccessibilityNodeInfo root = window.getRoot();
+            if (root == null) {
+                continue;
+            }
+            try {
+                CharSequence packageName = root.getPackageName();
+                return packageName != null
+                        && getPackageName().contentEquals(packageName);
+            } finally {
+                root.recycle();
+            }
+        }
+        return false;
     }
 
     private String readActiveWindowPackage() {
@@ -102,10 +135,11 @@ public final class ClickAccessibilityService extends AccessibilityService
     }
 
     public boolean dispatchSingleTap(int x, int y, GestureCallback callback) {
+        int tapDurationMs = 1;
         Path path = new Path();
         path.moveTo(x, y);
         GestureDescription stroke = new GestureDescription.Builder()
-                .addStroke(new GestureDescription.StrokeDescription(path, 0, 50))
+                .addStroke(new GestureDescription.StrokeDescription(path, 0, tapDurationMs))
                 .build();
         return dispatchGesture(
                 stroke,
