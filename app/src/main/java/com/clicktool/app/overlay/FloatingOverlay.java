@@ -5,17 +5,26 @@ import android.content.Context;
 import android.content.SharedPreferences;
 import android.graphics.PixelFormat;
 import android.graphics.Point;
-import android.os.Build;
 import android.view.Gravity;
 import android.view.LayoutInflater;
 import android.view.MotionEvent;
 import android.view.View;
+import android.view.ViewConfiguration;
 import android.view.WindowManager;
+import android.widget.Button;
 import android.widget.TextView;
 
 import com.clicktool.app.R;
 
 public final class FloatingOverlay {
+    public interface Listener {
+        void onExit();
+
+        void onPrimaryAction();
+
+        void onSecondaryAction();
+    }
+
     private static final String POSITION_PREFERENCES = "overlay_position";
     private static final String KEY_X = "x";
     private static final String KEY_Y = "y";
@@ -24,26 +33,37 @@ public final class FloatingOverlay {
     private final WindowManager windowManager;
     private final int windowType;
     private final String modeLabel;
-    private final Runnable closeAction;
+    private final Listener listener;
     private final SharedPreferences positionPreferences;
+    private final int touchSlop;
 
     private View rootView;
+    private View expandedPanel;
+    private View collapsedIcon;
+    private TextView titleView;
+    private TextView modeView;
+    private TextView statusView;
+    private TextView hintView;
+    private Button primaryButton;
+    private Button secondaryButton;
     private WindowManager.LayoutParams layoutParams;
+    private boolean collapsed;
 
     public FloatingOverlay(
             Context context,
             int windowType,
             String modeLabel,
-            Runnable closeAction
+            Listener listener
     ) {
         this.context = context;
         this.windowType = windowType;
         this.modeLabel = modeLabel;
-        this.closeAction = closeAction;
+        this.listener = listener;
         this.windowManager =
                 (WindowManager) context.getSystemService(Context.WINDOW_SERVICE);
         this.positionPreferences =
                 context.getSharedPreferences(POSITION_PREFERENCES, Context.MODE_PRIVATE);
+        this.touchSlop = ViewConfiguration.get(context).getScaledTouchSlop();
     }
 
     @SuppressLint("InflateParams")
@@ -56,13 +76,26 @@ public final class FloatingOverlay {
         }
 
         View overlay = LayoutInflater.from(context).inflate(R.layout.overlay_control, null);
-        TextView modeView = overlay.findViewById(R.id.overlayMode);
-        TextView closeButton = overlay.findViewById(R.id.closeButton);
+        rootView = overlay;
+        expandedPanel = overlay.findViewById(R.id.expandedPanel);
+        collapsedIcon = overlay.findViewById(R.id.collapsedIcon);
+        titleView = overlay.findViewById(R.id.overlayTitle);
+        modeView = overlay.findViewById(R.id.overlayMode);
+        statusView = overlay.findViewById(R.id.overlayStatus);
+        hintView = overlay.findViewById(R.id.overlayHint);
+        primaryButton = overlay.findViewById(R.id.primaryActionButton);
+        secondaryButton = overlay.findViewById(R.id.secondaryActionButton);
         View dragHandle = overlay.findViewById(R.id.dragHandle);
+        View collapseButton = overlay.findViewById(R.id.collapseButton);
+        View closeButton = overlay.findViewById(R.id.closeButton);
 
         modeView.setText(modeLabel);
+        collapseButton.setOnClickListener(view -> setCollapsed(true));
         closeButton.setOnClickListener(view -> close());
-        installDragHandler(dragHandle);
+        primaryButton.setOnClickListener(view -> listener.onPrimaryAction());
+        secondaryButton.setOnClickListener(view -> listener.onSecondaryAction());
+        installHeaderDragHandler(dragHandle);
+        installCollapsedHandler(collapsedIcon);
 
         int flags = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
                 | WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL
@@ -75,25 +108,67 @@ public final class FloatingOverlay {
                 PixelFormat.TRANSLUCENT
         );
         params.gravity = Gravity.TOP | Gravity.START;
-        params.x = Math.max(0, positionPreferences.getInt(KEY_X, dp(20)));
-        params.y = Math.max(0, positionPreferences.getInt(KEY_Y, dp(88)));
+        params.x = Math.max(0, positionPreferences.getInt(KEY_X, OverlayGeometry.dp(context, 20)));
+        params.y = Math.max(0, positionPreferences.getInt(KEY_Y, OverlayGeometry.dp(context, 88)));
 
+        layoutParams = params;
         try {
             windowManager.addView(overlay, params);
         } catch (RuntimeException error) {
+            rootView = null;
+            layoutParams = null;
             return false;
         }
 
-        rootView = overlay;
-        layoutParams = params;
+        applyCollapsedState();
         overlay.post(this::clampIntoBounds);
         return true;
     }
 
+    public void setContent(
+            String title,
+            String status,
+            String hint,
+            String primaryText,
+            String secondaryText
+    ) {
+        if (rootView == null) {
+            return;
+        }
+        titleView.setText(title);
+        statusView.setText(status);
+        hintView.setText(hint);
+
+        boolean showPrimary = primaryText != null && !primaryText.isEmpty();
+        primaryButton.setText(primaryText);
+        primaryButton.setVisibility(showPrimary ? View.VISIBLE : View.GONE);
+
+        boolean showSecondary = secondaryText != null && !secondaryText.isEmpty();
+        secondaryButton.setText(secondaryText);
+        secondaryButton.setVisibility(showSecondary ? View.VISIBLE : View.GONE);
+        resizeWindowToContent();
+    }
+
+    public void setCollapsed(boolean collapsed) {
+        if (this.collapsed == collapsed) {
+            return;
+        }
+        this.collapsed = collapsed;
+        if (rootView == null) {
+            return;
+        }
+        applyCollapsedState();
+        resizeWindowToContent();
+    }
+
+    public boolean isCollapsed() {
+        return collapsed;
+    }
+
     public void close() {
         boolean wasShowing = remove();
-        if (wasShowing && closeAction != null) {
-            closeAction.run();
+        if (wasShowing && listener != null) {
+            listener.onExit();
         }
     }
 
@@ -112,12 +187,41 @@ public final class FloatingOverlay {
         return true;
     }
 
-    private void installDragHandler(View dragHandle) {
+    private void applyCollapsedState() {
+        expandedPanel.setVisibility(collapsed ? View.GONE : View.VISIBLE);
+        collapsedIcon.setVisibility(collapsed ? View.VISIBLE : View.GONE);
+        collapsedIcon.setContentDescription(context.getString(
+                R.string.overlay_expand_description
+        ));
+    }
+
+    private void resizeWindowToContent() {
+        if (rootView == null || layoutParams == null) {
+            return;
+        }
+        rootView.requestLayout();
+        rootView.post(() -> {
+            if (rootView == null || layoutParams == null) {
+                return;
+            }
+            layoutParams.width = WindowManager.LayoutParams.WRAP_CONTENT;
+            layoutParams.height = WindowManager.LayoutParams.WRAP_CONTENT;
+            try {
+                windowManager.updateViewLayout(rootView, layoutParams);
+            } catch (RuntimeException ignored) {
+                return;
+            }
+            clampIntoBounds();
+        });
+    }
+
+    private void installHeaderDragHandler(View dragHandle) {
         dragHandle.setOnTouchListener(new View.OnTouchListener() {
             private float downRawX;
             private float downRawY;
             private int startX;
             private int startY;
+            private boolean dragged;
 
             @Override
             public boolean onTouch(View view, MotionEvent event) {
@@ -130,26 +234,24 @@ public final class FloatingOverlay {
                         downRawY = event.getRawY();
                         startX = layoutParams.x;
                         startY = layoutParams.y;
+                        dragged = false;
                         return true;
                     case MotionEvent.ACTION_MOVE:
-                        Point screen = screenSize();
-                        int maxX = Math.max(0, screen.x - rootView.getWidth());
-                        int maxY = Math.max(0, screen.y - rootView.getHeight());
-                        layoutParams.x = clamp(
+                        if (!dragged
+                                && (Math.abs(event.getRawX() - downRawX) > touchSlop
+                                || Math.abs(event.getRawY() - downRawY) > touchSlop)) {
+                            dragged = true;
+                        }
+                        moveWindow(
                                 startX + Math.round(event.getRawX() - downRawX),
-                                0,
-                                maxX
+                                startY + Math.round(event.getRawY() - downRawY)
                         );
-                        layoutParams.y = clamp(
-                                startY + Math.round(event.getRawY() - downRawY),
-                                0,
-                                maxY
-                        );
-                        windowManager.updateViewLayout(rootView, layoutParams);
                         return true;
                     case MotionEvent.ACTION_UP:
+                        if (!dragged) {
+                            view.performClick();
+                        }
                         savePosition();
-                        view.performClick();
                         return true;
                     case MotionEvent.ACTION_CANCEL:
                         savePosition();
@@ -161,11 +263,76 @@ public final class FloatingOverlay {
         });
     }
 
+    private void installCollapsedHandler(View icon) {
+        icon.setOnTouchListener(new View.OnTouchListener() {
+            private float downRawX;
+            private float downRawY;
+            private int startX;
+            private int startY;
+            private boolean dragged;
+
+            @Override
+            public boolean onTouch(View view, MotionEvent event) {
+                if (!collapsed || layoutParams == null || rootView == null) {
+                    return false;
+                }
+                switch (event.getActionMasked()) {
+                    case MotionEvent.ACTION_DOWN:
+                        downRawX = event.getRawX();
+                        downRawY = event.getRawY();
+                        startX = layoutParams.x;
+                        startY = layoutParams.y;
+                        dragged = false;
+                        return true;
+                    case MotionEvent.ACTION_MOVE:
+                        float deltaX = event.getRawX() - downRawX;
+                        float deltaY = event.getRawY() - downRawY;
+                        if (!dragged
+                                && (Math.abs(deltaX) > touchSlop
+                                || Math.abs(deltaY) > touchSlop)) {
+                            dragged = true;
+                        }
+                        if (dragged) {
+                            moveWindow(startX + Math.round(deltaX), startY + Math.round(deltaY));
+                        }
+                        return true;
+                    case MotionEvent.ACTION_UP:
+                        if (dragged) {
+                            savePosition();
+                        } else {
+                            view.performClick();
+                        }
+                        return true;
+                    case MotionEvent.ACTION_CANCEL:
+                        savePosition();
+                        return true;
+                    default:
+                        return false;
+                }
+            }
+        });
+        icon.setOnClickListener(view -> setCollapsed(false));
+    }
+
+    private void moveWindow(int x, int y) {
+        if (layoutParams == null || rootView == null) {
+            return;
+        }
+        Point screen = OverlayGeometry.screenSize(context);
+        layoutParams.x = clamp(x, 0, Math.max(0, screen.x - rootView.getWidth()));
+        layoutParams.y = clamp(y, 0, Math.max(0, screen.y - rootView.getHeight()));
+        try {
+            windowManager.updateViewLayout(rootView, layoutParams);
+        } catch (RuntimeException ignored) {
+            // The service may be shutting down while a move event is pending.
+        }
+    }
+
     private void clampIntoBounds() {
         if (rootView == null || layoutParams == null) {
             return;
         }
-        Point screen = screenSize();
+        Point screen = OverlayGeometry.screenSize(context);
         layoutParams.x = clamp(
                 layoutParams.x,
                 0,
@@ -192,22 +359,6 @@ public final class FloatingOverlay {
                 .putInt(KEY_X, layoutParams.x)
                 .putInt(KEY_Y, layoutParams.y)
                 .apply();
-    }
-
-    private Point screenSize() {
-        Point size = new Point();
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            android.graphics.Rect bounds =
-                    windowManager.getMaximumWindowMetrics().getBounds();
-            size.set(bounds.width(), bounds.height());
-        } else {
-            windowManager.getDefaultDisplay().getRealSize(size);
-        }
-        return size;
-    }
-
-    private int dp(int value) {
-        return Math.round(value * context.getResources().getDisplayMetrics().density);
     }
 
     private static int clamp(int value, int minimum, int maximum) {

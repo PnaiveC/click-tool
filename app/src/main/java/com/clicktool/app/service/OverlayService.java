@@ -5,31 +5,33 @@ import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.app.Service;
+import android.content.Context;
 import android.content.Intent;
 import android.content.pm.ServiceInfo;
-import android.graphics.PixelFormat;
 import android.os.Build;
 import android.os.IBinder;
 import android.provider.Settings;
-import android.view.WindowManager;
 import android.widget.Toast;
 
+import com.clicktool.app.ClickScript;
 import com.clicktool.app.MainActivity;
+import com.clicktool.app.OverlayMode;
 import com.clicktool.app.R;
-import com.clicktool.app.overlay.FloatingOverlay;
+import com.clicktool.app.ScriptStore;
+import com.clicktool.app.session.ClickSessionController;
 
-public final class OverlayService extends Service {
-    public static final String ACTION_START =
-            "com.clicktool.app.action.START_TEST_OVERLAY";
-    public static final String ACTION_STOP =
-            "com.clicktool.app.action.STOP_TEST_OVERLAY";
+public final class OverlayService extends Service implements ClickSessionController.Host {
+    public static final String ACTION_START_EDIT =
+            "com.clicktool.app.action.START_EDIT";
+    public static final String ACTION_START_RUN =
+            "com.clicktool.app.action.START_RUN";
+    public static final String ACTION_EXIT =
+            "com.clicktool.app.action.EXIT_SESSION";
 
     private static final String NOTIFICATION_CHANNEL_ID = "overlay_foreground";
     private static final int NOTIFICATION_ID = 4101;
 
     private static volatile boolean running;
-
-    private FloatingOverlay overlay;
 
     public static boolean isRunning() {
         return running;
@@ -45,8 +47,11 @@ public final class OverlayService extends Service {
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
         String action = intent == null ? null : intent.getAction();
-        if (ACTION_STOP.equals(action)) {
-            stopSession();
+        if (ACTION_EXIT.equals(action)) {
+            ClickSessionController.getInstance().stopForHost(this);
+            if (!ClickSessionController.getInstance().isHostedBy(this)) {
+                stopSession();
+            }
             return START_NOT_STICKY;
         }
 
@@ -61,19 +66,17 @@ public final class OverlayService extends Service {
         }
 
         startAsForeground();
-        if (overlay == null) {
-            FloatingOverlay candidate = new FloatingOverlay(
-                    this,
-                    windowType(),
-                    getString(R.string.mode_application),
-                    this::stopSession
-            );
-            if (!candidate.show()) {
+        ClickSessionController controller = ClickSessionController.getInstance();
+        if (!controller.isActive()) {
+            ClickScript script = ScriptStore.load(this);
+            boolean started = ACTION_START_EDIT.equals(action)
+                    ? controller.startEditing(this, script)
+                    : script != null && controller.startRunning(this, script);
+            if (!started) {
                 Toast.makeText(this, R.string.start_unavailable, Toast.LENGTH_LONG).show();
                 stopSession();
                 return START_NOT_STICKY;
             }
-            overlay = candidate;
         }
         running = true;
         return START_NOT_STICKY;
@@ -81,13 +84,14 @@ public final class OverlayService extends Service {
 
     @Override
     public void onTaskRemoved(Intent rootIntent) {
+        stopForHostIfOwned();
         stopSession();
         super.onTaskRemoved(rootIntent);
     }
 
     @Override
     public void onDestroy() {
-        releaseOverlay();
+        stopForHostIfOwned();
         running = false;
         stopForeground(STOP_FOREGROUND_REMOVE);
         super.onDestroy();
@@ -96,6 +100,23 @@ public final class OverlayService extends Service {
     @Override
     public IBinder onBind(Intent intent) {
         return null;
+    }
+
+    @Override
+    public Context getOverlayContext() {
+        return this;
+    }
+
+    @Override
+    public OverlayMode getOverlayMode() {
+        return OverlayMode.APPLICATION;
+    }
+
+    @Override
+    public void onSessionEnded() {
+        running = false;
+        stopForeground(STOP_FOREGROUND_REMOVE);
+        stopSelf();
     }
 
     private void startAsForeground() {
@@ -121,11 +142,12 @@ public final class OverlayService extends Service {
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
         );
 
-        Intent stopIntent = new Intent(this, OverlayService.class).setAction(ACTION_STOP);
-        PendingIntent stopPendingIntent = PendingIntent.getService(
+        Intent exitIntent = new Intent(this, OverlayService.class)
+                .setAction(ACTION_EXIT);
+        PendingIntent exitPendingIntent = PendingIntent.getService(
                 this,
                 2,
-                stopIntent,
+                exitIntent,
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
         );
 
@@ -141,8 +163,8 @@ public final class OverlayService extends Service {
                 .setPriority(Notification.PRIORITY_LOW)
                 .addAction(
                         R.drawable.ic_notification,
-                        getString(R.string.notification_stop),
-                        stopPendingIntent
+                        getString(R.string.notification_exit),
+                        exitPendingIntent
                 );
         return builder.build();
     }
@@ -165,24 +187,16 @@ public final class OverlayService extends Service {
         manager.createNotificationChannel(channel);
     }
 
-    private int windowType() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            return WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY;
+    private void stopForHostIfOwned() {
+        ClickSessionController controller = ClickSessionController.getInstance();
+        if (controller.isHostedBy(this)) {
+            controller.stopForHost(this);
         }
-        return WindowManager.LayoutParams.TYPE_PHONE;
     }
 
     private void stopSession() {
-        releaseOverlay();
         running = false;
         stopForeground(STOP_FOREGROUND_REMOVE);
         stopSelf();
-    }
-
-    private void releaseOverlay() {
-        if (overlay != null) {
-            overlay.remove();
-            overlay = null;
-        }
     }
 }
