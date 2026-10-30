@@ -2,16 +2,22 @@ package com.clicktool.app.service;
 
 import android.accessibilityservice.AccessibilityService;
 import android.accessibilityservice.GestureDescription;
+import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
+import android.content.IntentFilter;
 import android.content.res.Configuration;
 import android.graphics.Path;
+import android.graphics.Point;
+import android.graphics.Rect;
+import android.os.Build;
 import android.view.accessibility.AccessibilityEvent;
 import android.view.accessibility.AccessibilityNodeInfo;
 import android.view.accessibility.AccessibilityWindowInfo;
 
 import com.clicktool.app.ClickScript;
 import com.clicktool.app.OverlayMode;
+import com.clicktool.app.overlay.OverlayGeometry;
 import com.clicktool.app.session.ClickSessionController;
 
 import java.util.List;
@@ -27,6 +33,7 @@ public final class ClickAccessibilityService extends AccessibilityService
     private static volatile ClickAccessibilityService instance;
 
     private volatile String foregroundPackage;
+    private BroadcastReceiver screenReceiver;
 
     public static ClickAccessibilityService getInstance() {
         return instance;
@@ -36,6 +43,7 @@ public final class ClickAccessibilityService extends AccessibilityService
     protected void onServiceConnected() {
         super.onServiceConnected();
         instance = this;
+        registerScreenReceiver();
     }
 
     @Override
@@ -80,6 +88,14 @@ public final class ClickAccessibilityService extends AccessibilityService
     }
 
     public String getCurrentForegroundPackage() {
+        String activeApplicationPackage = readActiveApplicationWindowPackage();
+        if (activeApplicationPackage != null
+                && !activeApplicationPackage.equals(getPackageName())
+                && ("com.android.systemui".equals(foregroundPackage)
+                || "com.android.systemui".equals(activeApplicationPackage))) {
+            foregroundPackage = activeApplicationPackage;
+            return foregroundPackage;
+        }
         String activePackage = readActiveWindowPackage();
         if (activePackage != null) {
             if (!activePackage.equals(getPackageName())) {
@@ -87,6 +103,90 @@ public final class ClickAccessibilityService extends AccessibilityService
             }
         }
         return foregroundPackage;
+    }
+
+    private String readActiveApplicationWindowPackage() {
+        List<AccessibilityWindowInfo> windows;
+        try {
+            windows = getWindows();
+        } catch (RuntimeException error) {
+            return null;
+        }
+        if (windows == null) {
+            return null;
+        }
+        for (AccessibilityWindowInfo window : windows) {
+            if (!window.isActive()
+                    || window.getType() != AccessibilityWindowInfo.TYPE_APPLICATION) {
+                continue;
+            }
+            AccessibilityNodeInfo root = window.getRoot();
+            if (root == null) {
+                continue;
+            }
+            try {
+                CharSequence packageName = root.getPackageName();
+                return packageName == null ? null : packageName.toString();
+            } finally {
+                root.recycle();
+            }
+        }
+        return null;
+    }
+
+    public boolean isTargetWindowFullScreen() {
+        List<AccessibilityWindowInfo> windows;
+        try {
+            windows = getWindows();
+        } catch (RuntimeException error) {
+            return false;
+        }
+        if (windows == null) {
+            return false;
+        }
+        Point display = OverlayGeometry.screenSize(this);
+        for (AccessibilityWindowInfo window : windows) {
+            if (!window.isActive()
+                    || window.getType() != AccessibilityWindowInfo.TYPE_APPLICATION) {
+                continue;
+            }
+            Rect bounds = new Rect();
+            window.getBoundsInScreen(bounds);
+            return OverlayGeometry.isFullScreenWindow(
+                    bounds.left,
+                    bounds.top,
+                    bounds.right,
+                    bounds.bottom,
+                    display.x,
+                    display.y
+            );
+        }
+        return false;
+    }
+
+    private void registerScreenReceiver() {
+        if (screenReceiver != null) {
+            return;
+        }
+        screenReceiver = new BroadcastReceiver() {
+            @Override
+            public void onReceive(Context context, Intent intent) {
+                if (intent != null
+                        && Intent.ACTION_SCREEN_OFF.equals(intent.getAction())) {
+                    ClickSessionController.getInstance().onScreenLocked();
+                }
+            }
+        };
+        IntentFilter filter = new IntentFilter(Intent.ACTION_SCREEN_OFF);
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                registerReceiver(screenReceiver, filter, Context.RECEIVER_EXPORTED);
+            } else {
+                registerReceiver(screenReceiver, filter);
+            }
+        } catch (RuntimeException error) {
+            screenReceiver = null;
+        }
     }
 
     private void publishForegroundPackage(String packageName) {
@@ -179,6 +279,14 @@ public final class ClickAccessibilityService extends AccessibilityService
 
     private void release() {
         ClickSessionController.getInstance().onAccessibilityUnavailable();
+        if (screenReceiver != null) {
+            try {
+                unregisterReceiver(screenReceiver);
+            } catch (IllegalArgumentException ignored) {
+                // The receiver may already have been removed with the service.
+            }
+            screenReceiver = null;
+        }
         if (instance == this) {
             instance = null;
         }

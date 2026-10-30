@@ -2,6 +2,8 @@
 <resources>
     <string name="app_name">多点连点器</string>
     <string name="app_subtitle">管理连点脚本与悬浮层</string>
+    <string name="help_icon_symbol">?</string>
+    <string name="help_icon_description">打开使用帮助</string>
     <string name="accessibility_service_name">多点连点器手势服务</string>
     <string name="accessibility_service_description">用于识别当前前台应用，并在用户启动脚本后注入单击手势。不会读取界面文字或内容。</string>
 
@@ -76,7 +78,6 @@
     <string name="mode_accessibility_short">无需额外悬浮窗授权，随无障碍服务一起清理。</string>
     <string name="mode_application">独立悬浮窗</string>
     <string name="mode_application_short">使用前台服务和常驻通知，需要“显示在其他应用上层”权限。</string>
-    <string name="help_modes">查看说明</string>
 
     <string name="accessibility_settings_hint">请在系统设置中开启“多点连点器手势服务”，完成后返回。</string>
     <string name="overlay_settings_hint">请允许“显示在其他应用上层”，完成后返回。</string>
@@ -87,9 +88,10 @@
     <string name="close_existing_session_first">已有运行中的会话，请先结束当前会话。</string>
     <string name="session_started">会话已启动，正在退到后台。</string>
     <string name="session_stopped">当前会话已结束。</string>
+    <string name="target_launch_failed">无法打开脚本绑定的应用，请手动打开后再点“开始连点”。</string>
 
-    <string name="help_title">悬浮层与运行说明</string>
-    <string name="help_body">无障碍悬浮层\n不需要额外的“显示在其他应用上层”权限，悬浮条和准心随无障碍服务清理。必须先开启无障碍服务。\n\n独立悬浮窗\n通过前台服务显示悬浮条与准心，需要悬浮窗权限和通知权限；点击注入仍依赖无障碍服务。\n\n多准心与间隔\n每个脚本支持 1 至 10 个准心。蓝色准心按编号循环点击并统一使用循环间隔；橙色常驻准心不参与循环，每个常驻点可使用自己的间隔。点击准心选中，再用“设置”切换类型和间隔。所有可配置间隔范围为 10–60000ms，默认 200ms。\n\n调度方式\n常驻点和循环组分别计时，多个点同时到期时按编号依次串行派发。设备或系统延迟造成的过期时间片不会连续补点。拖动、折叠或点击悬浮条不会暂停运行。\n\n间隔精度说明\n允许把间隔配置为 10ms，但不承诺严格每 10ms 点击一次。Android 无障碍手势的派发、回调和系统调度存在延迟，实际周期会随设备和目标应用变化；工具会保证点击手势不重叠，并尽量接近配置值。\n\n目标应用\n列表优先显示应用名称；多个脚本使用同名不同包名的应用时，才额外显示包名。开始前会校验目标应用和屏幕方向。\n\n安全停止\n停止后不会派发新的点击。已开始的手势可能完成。退出会清理准心、悬浮条、计时器和独立模式的前台服务。</string>
+    <string name="help_title">使用帮助</string>
+    <string name="help_body">这个应用能做什么？\n在手机上按你设置的位置，自动重复点击一个或多个点，适合需要反复点同一处、但不想自己一直按屏幕的场景。\n\n怎样创建一个连点脚本？\n1. 点击“新建脚本”。\n2. 打开要点击的目标应用，再点悬浮条里的“绑定当前应用”。\n3. 在目标画面上添加、拖动和设置准心，然后保存。\n\n怎样启动和停止？\n1. 在脚本列表点击“启动”，应用会自动打开脚本绑定的目标应用。\n2. 点悬浮条里的“开始连点”，等待 3 秒倒计时结束。\n3. 点“停止”可暂停，点“继续连点”恢复，点 × 结束并清理。\n4. 高频点击时，按住或拖动悬浮条期间会短暂不派发新点击，松手后自动恢复，方便操作。\n\n为什么间隔不完全准确？\nQ：设置了 100 毫秒，为什么实际不是每次都正好 100 毫秒？\nA：系统处理点击和手机性能都会产生少量延迟，所以 10–60000 毫秒只是目标间隔，实际频率会有些偏差。手机卡顿、目标应用繁忙时偏差会更明显；应用会避免两个点击重叠。\n\n需要哪些权限？\nQ：为什么需要“无障碍”权限？\nA：应用本身不能直接替你点屏幕，无障碍能力用于识别当前应用并执行点击，不读取你的文字或聊天内容。\n\nQ：为什么“无障碍”有时重启后又要重新开启？\nA：部分手机会在重启、系统更新、清理后台或安全策略变化后自动关闭无障碍服务。应用无法绕过系统限制把它永久锁住，需要你到系统设置中重新开启；悬浮条消失通常也是这个原因。\n\nQ：独立悬浮窗模式还需要什么权限？\nA：需要允许“显示在其他应用上层”，Android 13 及以上还建议允许通知。悬浮窗用于显示控制条；通知用于提供停止和退出入口。拒绝通知后悬浮条仍可使用。\n\nQ：为什么有些银行、设置或视频页面看不到悬浮窗？\nA：这些页面可能主动屏蔽普通悬浮窗。无障碍悬浮层或回到桌面后操作通常可用，应用无法强制覆盖受保护的页面。\n\n运行中遇到这些情况怎么办？\nQ：打开别的应用、锁屏、来电或出现系统弹窗会怎样？\nA：点击会自动暂停，避免误点。回到目标应用全屏界面后，可点“继续连点”。不支持分屏；分屏时会暂停。\n\nQ：旋转屏幕后会怎样？\nA：运行中的点击会暂停，准心会按旋转方向换算出大致位置。点“继续连点”明确按换算结果继续；如果目标应用布局变化较大或位置不准，请结束会话后重新编辑准心。倒计时中旋转会取消本次倒计时。\n\nQ：准心在屏幕最上方有风险吗？\nA：有。状态栏、通知横幅和系统按钮可能挡住点击位置。建议开启免打扰并关闭通知横幅，同时把准心放到远离状态栏和系统按钮的区域；应用不会自动修改免打扰设置。\n\n怎样整理脚本？\n1. 在列表右侧菜单可重命名、复制、导出或删除脚本。\n2. 可用“导入”恢复导出的 JSON 文件。\n3. 删除或退出后不会自动恢复正在运行的点击。\n\n帮助内容与维护说明\n每次增加新功能、改变操作流程或权限用途后，需要同时更新本帮助和项目中的 docs/HELP.md，避免说明与实际情况不一致。</string>
     <string name="ok">知道了</string>
     <string name="permission_lines">%1$s\n%2$s\n%3$s</string>
 
@@ -104,7 +106,7 @@
     <string name="overlay_delete_point">删除</string>
     <string name="overlay_point_settings">设置</string>
     <string name="overlay_clear_points">清空</string>
-    <string name="overlay_marker_size_format">大小 · %1$s</string>
+    <string name="overlay_marker_size_format">%1$s号</string>
     <string name="marker_size_small">小</string>
     <string name="marker_size_medium">中</string>
     <string name="marker_size_large">大</string>
@@ -129,10 +131,12 @@
     <string name="overlay_stop_action">停止</string>
     <string name="overlay_stopped_status">已停止</string>
     <string name="overlay_stopped_hint">不会派发新的点击。可继续，或点 × 退出会话。</string>
+    <string name="overlay_waiting_target_resume">已收到继续请求。返回目标应用后会自动恢复点击。</string>
     <string name="overlay_continue_action">继续连点</string>
     <string name="overlay_target_mismatch">当前前台不是脚本目标：%1$s。请先切换到目标应用。</string>
     <string name="overlay_orientation_mismatch">屏幕方向与保存时不一致，请重新编辑准心。</string>
     <string name="overlay_orientation_changed">屏幕方向已变化，运行已停止。</string>
+    <string name="overlay_orientation_paused">屏幕方向已变化，点击已暂停。继续时将按旋转方向换算准心；若位置不准，请结束会话后重新编辑。</string>
     <string name="overlay_rebind_after_rotation">屏幕方向已变化，请重新绑定并放置准心。</string>
     <string name="overlay_marker_out_of_bounds">准心坐标超出当前屏幕，请重新编辑。</string>
     <string name="overlay_marker_under_control">有准心被控制条遮挡，请拖动控制条或准心后重试。</string>
@@ -144,6 +148,11 @@
     <string name="overlay_add_at_least_one_point">至少添加 1 个准心并完成防重叠校验后才能保存。</string>
     <string name="overlay_target_left_before_start">目标应用已离开前台，倒计时已取消。</string>
     <string name="overlay_target_left_running">目标应用已离开前台，已停止点击。</string>
+    <string name="overlay_screen_locked">屏幕已关闭或锁定，已停止点击。</string>
+    <string name="overlay_split_screen">当前为分屏或非全屏窗口，已停止点击。请切回全屏后继续。</string>
+    <string name="overlay_permission_revoked">悬浮窗权限已被收回，当前会话已结束。</string>
+    <string name="overlay_window_failed">无法显示准心，当前会话已结束。请检查权限后重试。</string>
+    <string name="overlay_risk_region_hint">风险提示：准心靠近屏幕顶部，通知横幅或系统按钮可能挡住点击。建议开启免打扰并关闭通知横幅。</string>
     <string name="overlay_accessibility_disconnected">无障碍服务已断开，会话已结束。</string>
     <string name="overlay_accessibility_disconnected_running">无障碍服务已断开，无法继续点击。</string>
     <string name="overlay_accessibility_interrupted">无障碍服务被系统暂时中断，已停止点击。可重新开始。</string>
@@ -174,5 +183,11 @@
     <string name="notification_channel_description">独立悬浮窗和多准心脚本会话运行中</string>
     <string name="notification_title">多点连点器会话运行中</string>
     <string name="notification_text">悬浮条与准心由前台服务保持运行</string>
+    <string name="notification_title_running">正在连点</string>
+    <string name="notification_text_running">可从通知停止点击，或打开悬浮条操作</string>
+    <string name="notification_title_stopped">点击已停止</string>
+    <string name="notification_text_stopped">可从通知继续点击，或退出本次会话</string>
+    <string name="notification_stop">停止</string>
+    <string name="notification_continue">继续</string>
     <string name="notification_exit">退出会话</string>
 </resources>

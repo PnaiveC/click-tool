@@ -25,6 +25,7 @@ import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.RadioButton;
 import android.widget.RadioGroup;
+import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -88,12 +89,14 @@ public final class MainActivity extends Activity {
         bindViews();
         restoreMode();
         installListeners();
+        showHelpIfFirstLaunch();
     }
 
     @Override
     protected void onResume() {
         super.onResume();
         ClickSessionController controller = ClickSessionController.getInstance();
+        controller.onHostPermissionsChanged();
         controller.setStateListener(this::refreshState);
         controller.onHostActivityOpened();
         refreshState();
@@ -115,6 +118,9 @@ public final class MainActivity extends Activity {
     @Override
     protected void onDestroy() {
         handler.removeCallbacksAndMessages(null);
+        if (isFinishing()) {
+            ClickSessionController.getInstance().stopSession();
+        }
         super.onDestroy();
     }
 
@@ -391,13 +397,39 @@ public final class MainActivity extends Activity {
             refreshState();
             return;
         }
+        ClickScript launchScript = pendingAction == LaunchAction.RUN
+                && pendingScriptId != null
+                ? ScriptStore.findById(this, pendingScriptId)
+                : null;
+        String targetPackage = launchScript == null
+                ? null
+                : launchScript.getTargetPackage();
         clearPendingLaunch();
         Toast.makeText(this, R.string.session_started, Toast.LENGTH_SHORT).show();
         handler.postDelayed(() -> {
             if (!isFinishing()) {
-                moveTaskToBack(true);
+                if (targetPackage == null || !openTargetApplication(targetPackage)) {
+                    moveTaskToBack(true);
+                }
             }
         }, 300L);
+    }
+
+    private boolean openTargetApplication(String packageName) {
+        Intent launchIntent = getPackageManager().getLaunchIntentForPackage(packageName);
+        if (launchIntent == null) {
+            Toast.makeText(this, R.string.target_launch_failed, Toast.LENGTH_LONG).show();
+            return false;
+        }
+        launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK
+                | Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED);
+        try {
+            startActivity(launchIntent);
+            return true;
+        } catch (RuntimeException error) {
+            Toast.makeText(this, R.string.target_launch_failed, Toast.LENGTH_LONG).show();
+            return false;
+        }
     }
 
     private void clearPendingLaunch() {
@@ -895,10 +927,26 @@ public final class MainActivity extends Activity {
         }
     }
 
+    private void showHelpIfFirstLaunch() {
+        if (AppPreferences.hasShownHelp(this)) {
+            return;
+        }
+        AppPreferences.markHelpShown(this);
+        findViewById(R.id.helpButton).post(this::showModeHelp);
+    }
+
     private void showModeHelp() {
+        ScrollView scrollView = new ScrollView(this);
+        TextView content = new TextView(this);
+        int padding = OverlayGeometry.dp(this, 20);
+        content.setPadding(padding, padding / 2, padding, 0);
+        content.setText(R.string.help_body);
+        content.setTextSize(15);
+        content.setLineSpacing(OverlayGeometry.dp(this, 2), 1f);
+        scrollView.addView(content);
         new AlertDialog.Builder(this)
                 .setTitle(R.string.help_title)
-                .setMessage(R.string.help_body)
+                .setView(scrollView)
                 .setPositiveButton(R.string.ok, null)
                 .show();
     }

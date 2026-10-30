@@ -27,6 +27,8 @@ public final class OverlayService extends Service implements ClickSessionControl
             "com.clicktool.app.action.START_RUN";
     public static final String ACTION_EXIT =
             "com.clicktool.app.action.EXIT_SESSION";
+    public static final String ACTION_TOGGLE =
+            "com.clicktool.app.action.TOGGLE_RUNNING";
     public static final String EXTRA_SCRIPT_ID =
             "com.clicktool.app.extra.SCRIPT_ID";
 
@@ -34,6 +36,7 @@ public final class OverlayService extends Service implements ClickSessionControl
     private static final int NOTIFICATION_ID = 4101;
 
     private static volatile boolean running;
+    private ClickSessionController.State lastNotificationState;
 
     public static boolean isRunning() {
         return running;
@@ -53,6 +56,14 @@ public final class OverlayService extends Service implements ClickSessionControl
             ClickSessionController.getInstance().stopForHost(this);
             if (!ClickSessionController.getInstance().isHostedBy(this)) {
                 stopSession();
+            }
+            return START_NOT_STICKY;
+        }
+
+        if (ACTION_TOGGLE.equals(action)) {
+            ClickSessionController controller = ClickSessionController.getInstance();
+            if (controller.isHostedBy(this)) {
+                controller.toggleRunningFromNotification();
             }
             return START_NOT_STICKY;
         }
@@ -122,6 +133,18 @@ public final class OverlayService extends Service implements ClickSessionControl
         stopSelf();
     }
 
+    @Override
+    public void onSessionStateChanged(ClickSessionController.State state) {
+        if (state == lastNotificationState) {
+            return;
+        }
+        lastNotificationState = state;
+        NotificationManager manager = getSystemService(NotificationManager.class);
+        if (manager != null && running) {
+            manager.notify(NOTIFICATION_ID, buildNotification());
+        }
+    }
+
     private void startAsForeground() {
         Notification notification = buildNotification();
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
@@ -153,23 +176,68 @@ public final class OverlayService extends Service implements ClickSessionControl
                 exitIntent,
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
         );
+        Intent toggleIntent = new Intent(this, OverlayService.class)
+                .setAction(ACTION_TOGGLE);
+        PendingIntent togglePendingIntent = PendingIntent.getService(
+                this,
+                3,
+                toggleIntent,
+                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
+        );
 
         Notification.Builder builder = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
                 ? new Notification.Builder(this, NOTIFICATION_CHANNEL_ID)
                 : new Notification.Builder(this);
         builder.setSmallIcon(R.drawable.ic_notification)
-                .setContentTitle(getString(R.string.notification_title))
-                .setContentText(getString(R.string.notification_text))
+                .setContentTitle(getString(notificationTitle()))
+                .setContentText(getString(notificationText()))
                 .setContentIntent(openPendingIntent)
                 .setOngoing(true)
+                .setOnlyAlertOnce(true)
                 .setCategory(Notification.CATEGORY_SERVICE)
-                .setPriority(Notification.PRIORITY_LOW)
-                .addAction(
+                .setPriority(Notification.PRIORITY_LOW);
+        ClickSessionController.State state = ClickSessionController.getInstance().getState();
+        if (state == ClickSessionController.State.RUNNING) {
+            builder.addAction(
+                    R.drawable.ic_notification,
+                    getString(R.string.notification_stop),
+                    togglePendingIntent
+            );
+        } else if (state == ClickSessionController.State.STOPPED) {
+            builder.addAction(
+                    R.drawable.ic_notification,
+                    getString(R.string.notification_continue),
+                    togglePendingIntent
+            );
+        }
+        builder.addAction(
                         R.drawable.ic_notification,
                         getString(R.string.notification_exit),
                         exitPendingIntent
                 );
         return builder.build();
+    }
+
+    private int notificationTitle() {
+        ClickSessionController.State state = ClickSessionController.getInstance().getState();
+        if (state == ClickSessionController.State.RUNNING) {
+            return R.string.notification_title_running;
+        }
+        if (state == ClickSessionController.State.STOPPED) {
+            return R.string.notification_title_stopped;
+        }
+        return R.string.notification_title;
+    }
+
+    private int notificationText() {
+        ClickSessionController.State state = ClickSessionController.getInstance().getState();
+        if (state == ClickSessionController.State.RUNNING) {
+            return R.string.notification_text_running;
+        }
+        if (state == ClickSessionController.State.STOPPED) {
+            return R.string.notification_text_stopped;
+        }
+        return R.string.notification_text;
     }
 
     private void createNotificationChannel() {

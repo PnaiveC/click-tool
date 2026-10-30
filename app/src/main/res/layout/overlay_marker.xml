@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="48dp"
+    android:layout_height="48dp">
+
+    <TextView
+        android:id="@+id/markerVisual"
+        android:layout_width="24dp"
+        android:layout_height="24dp"
+        android:layout_gravity="center"
+        android:background="@drawable/bg_marker_visual"
+        android:contentDescription="@string/overlay_marker_description"
+        android:fontFamily="sans-serif-medium"
+        android:gravity="center"
+        android:includeFontPadding="false"
+        android:text="@string/marker_number_placeholder"
+        android:textColor="@color/white"
+        android:textSize="11sp" />
+
+</FrameLayout>

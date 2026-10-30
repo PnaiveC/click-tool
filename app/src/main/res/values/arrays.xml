@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string-array name="script_actions">
+        <item>@string/edit_script_action</item>
+        <item>@string/duplicate_script_action</item>
+        <item>@string/rename_script_action</item>
+        <item>@string/export_script_action</item>
+        <item>@string/delete_script_action</item>
+    </string-array>
+</resources>

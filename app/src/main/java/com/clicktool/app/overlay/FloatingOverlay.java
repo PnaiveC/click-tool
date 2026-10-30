@@ -13,6 +13,7 @@ import android.view.View;
 import android.view.ViewConfiguration;
 import android.view.WindowManager;
 import android.widget.Button;
+import android.widget.FrameLayout;
 import android.widget.TextView;
 
 import com.clicktool.app.R;
@@ -34,6 +35,8 @@ public final class FloatingOverlay {
         void onClearPoints();
 
         void onPointSettings();
+
+        void onInteractionChanged(boolean interacting);
     }
 
     private static final String POSITION_PREFERENCES = "overlay_position";
@@ -43,7 +46,6 @@ public final class FloatingOverlay {
     private final Context context;
     private final WindowManager windowManager;
     private final int windowType;
-    private final String modeLabel;
     private final Listener listener;
     private final SharedPreferences positionPreferences;
     private final int touchSlop;
@@ -52,7 +54,6 @@ public final class FloatingOverlay {
     private View expandedPanel;
     private View collapsedIcon;
     private TextView titleView;
-    private TextView modeView;
     private TextView statusView;
     private TextView hintView;
     private Button primaryButton;
@@ -69,12 +70,10 @@ public final class FloatingOverlay {
     public FloatingOverlay(
             Context context,
             int windowType,
-            String modeLabel,
             Listener listener
     ) {
         this.context = context;
         this.windowType = windowType;
-        this.modeLabel = modeLabel;
         this.listener = listener;
         this.windowManager =
                 (WindowManager) context.getSystemService(Context.WINDOW_SERVICE);
@@ -92,12 +91,16 @@ public final class FloatingOverlay {
             return false;
         }
 
-        View overlay = LayoutInflater.from(context).inflate(R.layout.overlay_control, null);
+        View content = LayoutInflater.from(context).inflate(R.layout.overlay_control, null);
+        InteractionFrameLayout overlay = new InteractionFrameLayout(context, listener);
+        overlay.addView(content, new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.WRAP_CONTENT
+        ));
         rootView = overlay;
         expandedPanel = overlay.findViewById(R.id.expandedPanel);
         collapsedIcon = overlay.findViewById(R.id.collapsedIcon);
         titleView = overlay.findViewById(R.id.overlayTitle);
-        modeView = overlay.findViewById(R.id.overlayMode);
         statusView = overlay.findViewById(R.id.overlayStatus);
         hintView = overlay.findViewById(R.id.overlayHint);
         primaryButton = overlay.findViewById(R.id.primaryActionButton);
@@ -112,7 +115,6 @@ public final class FloatingOverlay {
         View collapseButton = overlay.findViewById(R.id.collapseButton);
         View closeButton = overlay.findViewById(R.id.closeButton);
 
-        modeView.setText(modeLabel);
         collapseButton.setOnClickListener(view -> setCollapsed(true));
         closeButton.setOnClickListener(view -> close());
         primaryButton.setOnClickListener(view -> listener.onPrimaryAction());
@@ -422,5 +424,31 @@ public final class FloatingOverlay {
 
     private static int clamp(int value, int minimum, int maximum) {
         return Math.max(minimum, Math.min(maximum, value));
+    }
+
+    private static final class InteractionFrameLayout extends FrameLayout {
+        private final Listener listener;
+        private boolean interacting;
+
+        private InteractionFrameLayout(Context context, Listener listener) {
+            super(context);
+            this.listener = listener;
+        }
+
+        @Override
+        public boolean dispatchTouchEvent(MotionEvent event) {
+            if (event.getActionMasked() == MotionEvent.ACTION_DOWN && !interacting) {
+                interacting = true;
+                listener.onInteractionChanged(true);
+            }
+            boolean handled = super.dispatchTouchEvent(event);
+            if (interacting
+                    && (event.getActionMasked() == MotionEvent.ACTION_UP
+                    || event.getActionMasked() == MotionEvent.ACTION_CANCEL)) {
+                interacting = false;
+                listener.onInteractionChanged(false);
+            }
+            return handled;
+        }
     }
 }
