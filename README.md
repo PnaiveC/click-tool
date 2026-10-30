@@ -1,6 +1,6 @@
 # 多点连点器
 
-Android 无 Root 连点工具，基于 `AccessibilityService` 和悬浮层实现。当前版本完成第三阶段：多脚本、多准心配置、循环/常驻点击与 JSON 导入导出。
+Android 无 Root 连点工具，基于 `AccessibilityService` 和悬浮层实现。当前版本为 **v1.0.0**，已完成第一阶段全部开发：多脚本、多准心、稳定运行与系统中断处理。
 
 ## 当前能力
 
@@ -16,9 +16,14 @@ Android 无 Root 连点工具，基于 `AccessibilityService` 和悬浮层实现
 - 3 秒倒计时，可暂停、继续和取消
 - 注入单击时可停止、继续和退出
 - 启动前校验目标应用包名与屏幕方向
+- 从列表启动后自动打开脚本绑定的目标应用
 - 无障碍悬浮层与独立悬浮窗均可承载控制条和准心
-- 悬浮条左上角图标可折叠为最小图标，再次点击恢复
-- 目标应用离开前台、屏幕旋转或手势被系统取消时安全停止
+- 紧凑悬浮条可折叠；高频点击时按住或拖动悬浮条不会打断操作
+- 运行中旋转自动暂停，继续时按屏幕旋转方向换算准心
+- 目标应用离开前台、锁屏、熄屏、系统窗口或分屏时安全停止
+- 独立悬浮窗通知支持停止、继续和退出
+- 悬浮窗或无障碍权限收回时结束会话并清理资源
+- 右上角 QA 帮助首次安装自动显示一次
 - JSON 导入导出，包含文件大小、脚本数量、字符串、schema 和几何校验
 
 ## 构建
@@ -33,8 +38,8 @@ Android 无 Root 连点工具，基于 `AccessibilityService` 和悬浮层实现
 
 ## 验证状态
 
-前两个阶段已在此前的 Android API 36.1 模拟器验证。第三阶段补充验证了应用名/图标展示、两准心添加拖动保存、点位类型与间隔设置、脚本复制与列表状态回显；数据迁移、循环/常驻调度、碰撞、上限、同名包名消歧和 JSON 校验由单元测试覆盖。`assembleDebug`、`testDebugUnitTest` 与 `lintDebug` 通过，Lint 为 0 error。
+前三个阶段的既有模拟器验证记录保留在开发计划中。v1.0.0 已在 Android API 36 模拟器完成首启帮助、紧凑悬浮条、自动打开目标应用、两种悬浮模式、旋转暂停/换算恢复、熄屏停止、通知状态更新与退出、交互避让和资源清理验收；`assembleDebug`、`testDebugUnitTest` 与 `lintDebug` 通过。实际物理拖动与具体厂商系统仍建议在真机复核。
 
-间隔允许配置低至 10ms，但 Android 无障碍手势的派发和调度存在设备相关延迟，不承诺严格毫秒周期。应用帮助页已明确说明，阶段四将继续完善该帮助内容。
+间隔允许配置低至 10ms，但 Android 无障碍手势的派发和调度存在设备相关延迟，不承诺严格毫秒周期；应用内帮助已说明该限制。
 
-需求与开发计划见 [docs/REQUIREMENTS.md](docs/REQUIREMENTS.md) 和 [docs/DEVELOPMENT_PLAN.md](docs/DEVELOPMENT_PLAN.md)。
+需求、开发计划、帮助与模块维护说明分别见 [docs/REQUIREMENTS.md](docs/REQUIREMENTS.md)、[docs/DEVELOPMENT_PLAN.md](docs/DEVELOPMENT_PLAN.md) 和 [docs/HELP.md](docs/HELP.md)。
