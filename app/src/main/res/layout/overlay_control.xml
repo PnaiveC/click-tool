@@ -16,7 +16,7 @@
         <LinearLayout
             android:id="@+id/dragHandle"
             android:layout_width="match_parent"
-            android:layout_height="36dp"
+            android:layout_height="48dp"
             android:clickable="true"
             android:focusable="true"
             android:gravity="center_vertical"
@@ -26,13 +26,13 @@
 
             <ImageView
                 android:id="@+id/collapseButton"
-                android:layout_width="36dp"
-                android:layout_height="36dp"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
                 android:background="@drawable/bg_close_button"
                 android:clickable="true"
                 android:contentDescription="@string/overlay_collapse_description"
                 android:focusable="true"
-                android:padding="10dp"
+                android:padding="16dp"
                 android:src="@drawable/ic_drag_handle" />
 
             <TextView
@@ -41,15 +41,17 @@
                 android:layout_height="wrap_content"
                 android:layout_marginStart="6dp"
                 android:layout_weight="1"
+                android:ellipsize="end"
                 android:fontFamily="sans-serif-medium"
+                android:maxLines="1"
                 android:text="@string/overlay_session_title"
                 android:textColor="@color/white"
                 android:textSize="12sp" />
 
             <TextView
                 android:id="@+id/closeButton"
-                android:layout_width="36dp"
-                android:layout_height="36dp"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
                 android:background="@drawable/bg_close_button"
                 android:clickable="true"
                 android:contentDescription="@string/overlay_close_description"
@@ -215,10 +217,11 @@
                 <Button
                     android:id="@+id/primaryActionButton"
                     android:layout_width="0dp"
-                    android:layout_height="32dp"
+                    android:layout_height="wrap_content"
                     android:layout_weight="1.35"
                     android:background="@drawable/bg_overlay_action_primary"
                     android:fontFamily="sans-serif-medium"
+                    android:minHeight="48dp"
                     android:minWidth="0dp"
                     android:paddingStart="5dp"
                     android:paddingEnd="5dp"
@@ -231,17 +234,41 @@
         </LinearLayout>
     </LinearLayout>
 
-    <ImageView
-        android:id="@+id/collapsedIcon"
-        android:layout_width="40dp"
-        android:layout_height="40dp"
+    <LinearLayout
+        android:id="@+id/collapsedPanel"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
         android:background="@drawable/bg_overlay_collapsed"
-        android:clickable="true"
-        android:contentDescription="@string/overlay_expand_description"
         android:elevation="16dp"
-        android:focusable="true"
-        android:padding="12dp"
-        android:src="@drawable/ic_drag_handle"
-        android:visibility="gone" />
+        android:orientation="horizontal"
+        android:visibility="gone">
+
+        <ImageView
+            android:id="@+id/collapsedIcon"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:clickable="true"
+            android:contentDescription="@string/overlay_expand_description"
+            android:focusable="true"
+            android:padding="16dp"
+            android:src="@drawable/ic_drag_handle" />
+
+        <Button
+            android:id="@+id/compactPauseButton"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:background="@drawable/bg_overlay_action_primary"
+            android:fontFamily="sans-serif-medium"
+            android:minWidth="56dp"
+            android:minHeight="48dp"
+            android:paddingStart="8dp"
+            android:paddingEnd="8dp"
+            android:stateListAnimator="@null"
+            android:text="@string/overlay_stop_action"
+            android:textAllCaps="false"
+            android:textColor="@color/white"
+            android:textSize="13sp"
+            android:visibility="gone" />
+    </LinearLayout>
 
 </FrameLayout>

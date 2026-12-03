@@ -91,7 +91,7 @@
     <string name="target_launch_failed">无法打开脚本绑定的应用，请手动打开后再点“开始连点”。</string>
 
     <string name="help_title">使用帮助</string>
-    <string name="help_body">这个应用能做什么？\n在手机上按你设置的位置，自动重复点击一个或多个点，适合需要反复点同一处、但不想自己一直按屏幕的场景。\n\n怎样创建一个连点脚本？\n1. 点击“新建脚本”。\n2. 打开要点击的目标应用，再点悬浮条里的“绑定当前应用”。\n3. 在目标画面上添加、拖动和设置准心，然后保存。\n\n怎样启动和停止？\n1. 在脚本列表点击“启动”，应用会自动打开脚本绑定的目标应用。\n2. 点悬浮条里的“开始连点”，等待 3 秒倒计时结束。\n3. 点“停止”可暂停，点“继续连点”恢复，点 × 结束并清理。\n4. 高频点击时，按住或拖动悬浮条期间会短暂不派发新点击，松手后自动恢复，方便操作。\n\n为什么间隔不完全准确？\nQ：设置了 100 毫秒，为什么实际不是每次都正好 100 毫秒？\nA：系统处理点击和手机性能都会产生少量延迟，所以 10–60000 毫秒只是目标间隔，实际频率会有些偏差。手机卡顿、目标应用繁忙时偏差会更明显；应用会避免两个点击重叠。\n\n需要哪些权限？\nQ：为什么需要“无障碍”权限？\nA：应用本身不能直接替你点屏幕，无障碍能力用于识别当前应用并执行点击，不读取你的文字或聊天内容。\n\nQ：为什么“无障碍”有时重启后又要重新开启？\nA：部分手机会在重启、系统更新、清理后台或安全策略变化后自动关闭无障碍服务。应用无法绕过系统限制把它永久锁住，需要你到系统设置中重新开启；悬浮条消失通常也是这个原因。\n\nQ：独立悬浮窗模式还需要什么权限？\nA：需要允许“显示在其他应用上层”，Android 13 及以上还建议允许通知。悬浮窗用于显示控制条；通知用于提供停止和退出入口。拒绝通知后悬浮条仍可使用。\n\nQ：为什么有些银行、设置或视频页面看不到悬浮窗？\nA：这些页面可能主动屏蔽普通悬浮窗。无障碍悬浮层或回到桌面后操作通常可用，应用无法强制覆盖受保护的页面。\n\n运行中遇到这些情况怎么办？\nQ：打开别的应用、锁屏、来电或出现系统弹窗会怎样？\nA：点击会自动暂停，避免误点。回到目标应用全屏界面后，可点“继续连点”。不支持分屏；分屏时会暂停。\n\nQ：旋转屏幕后会怎样？\nA：运行中的点击会暂停，准心会按旋转方向换算出大致位置。点“继续连点”明确按换算结果继续；如果目标应用布局变化较大或位置不准，请结束会话后重新编辑准心。倒计时中旋转会取消本次倒计时。\n\nQ：准心在屏幕最上方有风险吗？\nA：有。状态栏、通知横幅和系统按钮可能挡住点击位置。建议开启免打扰并关闭通知横幅，同时把准心放到远离状态栏和系统按钮的区域；应用不会自动修改免打扰设置。\n\n怎样整理脚本？\n1. 在列表右侧菜单可重命名、复制、导出或删除脚本。\n2. 可用“导入”恢复导出的 JSON 文件。\n3. 删除或退出后不会自动恢复正在运行的点击。\n\n帮助内容与维护说明\n每次增加新功能、改变操作流程或权限用途后，需要同时更新本帮助和项目中的 docs/HELP.md，避免说明与实际情况不一致。</string>
+    <string name="help_body">这个应用能做什么？\n在手机上按你设置的位置，自动重复点击一个或多个点，适合需要反复点同一处、但不想自己一直按屏幕的场景。\n\n怎样创建一个连点脚本？\n1. 点击“新建脚本”。\n2. 打开要点击的目标应用，再点悬浮条里的“绑定当前应用”。\n3. 在目标画面上添加、拖动和设置准心，然后保存。\n\n怎样启动和停止？\n1. 在脚本列表点击“启动”，应用会自动打开脚本绑定的目标应用。\n2. 点悬浮条里的“开始连点”，等待 3 秒倒计时结束。\n3. 按下“暂停”即停止发送新点击，折叠后也可直接暂停。展开后点“继续连点”恢复，点 × 结束会话。\n4. 按住或拖动悬浮条时会让出触摸操作，松手后继续。若悬浮条盖住准心，点击会暂停，移开后可手动继续。\n\n为什么间隔不完全准确？\nQ：设置了 100 毫秒，为什么实际不是每次都正好 100 毫秒？\nA：系统处理点击和手机性能都会产生少量延迟，所以 10–60000 毫秒只是目标间隔，实际频率会有偏差。为方便随时操作悬浮条，每次点击完成后会留出至少 50 毫秒给触摸操作。\n\n需要哪些权限？\nQ：为什么需要“无障碍”权限？\nA：应用本身不能直接替你点屏幕，无障碍能力用于识别当前应用并执行点击，不读取你的文字或聊天内容。\n\nQ：为什么“无障碍”有时重启后又要重新开启？\nA：部分手机会在重启、系统更新、清理后台或安全策略变化后自动关闭无障碍服务。应用无法绕过系统限制把它永久锁住，需要你到系统设置中重新开启；悬浮条消失通常也是这个原因。\n\nQ：独立悬浮窗模式还需要什么权限？\nA：需要允许“显示在其他应用上层”，Android 13 及以上还建议允许通知。悬浮窗用于显示控制条；通知用于提供停止和退出入口。拒绝通知后悬浮条仍可使用。\n\nQ：为什么有些银行、设置或视频页面看不到悬浮窗？\nA：这些页面可能主动屏蔽普通悬浮窗。无障碍悬浮层或回到桌面后操作通常可用，应用无法强制覆盖受保护的页面。\n\n运行中遇到这些情况怎么办？\nQ：打开别的应用、锁屏、来电或出现系统弹窗会怎样？\nA：点击会自动暂停，避免误点。回到目标应用全屏界面后，可点“继续连点”。不支持分屏；分屏时会暂停。\n\nQ：旋转屏幕后会怎样？\nA：运行中的点击会暂停，准心会按旋转方向换算出大致位置。点“继续连点”明确按换算结果继续；如果目标应用布局变化较大或位置不准，请结束会话后重新编辑准心。倒计时中旋转会取消本次倒计时。\n\nQ：准心在屏幕最上方有风险吗？\nA：有。状态栏、通知横幅和系统按钮可能挡住点击位置。建议开启免打扰并关闭通知横幅，同时把准心放到远离状态栏和系统按钮的区域；应用不会自动修改免打扰设置。\n\n怎样整理脚本？\n1. 在列表右侧菜单可重命名、复制、导出或删除脚本。\n2. 可用“导入”恢复导出的 JSON 文件。\n3. 删除或退出后不会自动恢复正在运行的点击。\n\n帮助内容与维护说明\n每次增加新功能、改变操作流程或权限用途后，需要同时更新本帮助和项目中的 docs/HELP.md，避免说明与实际情况不一致。</string>
     <string name="ok">知道了</string>
     <string name="permission_lines">%1$s\n%2$s\n%3$s</string>
 
@@ -127,8 +127,8 @@
     <string name="overlay_countdown_paused_hint">继续后从剩余时间恢复。</string>
     <string name="overlay_resume_countdown_action">继续倒计时</string>
     <string name="overlay_running_status">正在连点</string>
-    <string name="overlay_running_hint">循环 %1$d ms · 常驻 %2$d 个\n最近点击：#%3$d · %4$s · 目标 %5$s</string>
-    <string name="overlay_stop_action">停止</string>
+    <string name="overlay_running_hint">循环间隔 %1$d ms · 常驻 %2$d 个\n目标 %3$s</string>
+    <string name="overlay_stop_action">暂停</string>
     <string name="overlay_stopped_status">已停止</string>
     <string name="overlay_stopped_hint">不会派发新的点击。可继续，或点 × 退出会话。</string>
     <string name="overlay_waiting_target_resume">已收到继续请求。返回目标应用后会自动恢复点击。</string>
@@ -139,7 +139,7 @@
     <string name="overlay_orientation_paused">屏幕方向已变化，点击已暂停。继续时将按旋转方向换算准心；若位置不准，请结束会话后重新编辑。</string>
     <string name="overlay_rebind_after_rotation">屏幕方向已变化，请重新绑定并放置准心。</string>
     <string name="overlay_marker_out_of_bounds">准心坐标超出当前屏幕，请重新编辑。</string>
-    <string name="overlay_marker_under_control">有准心被控制条遮挡，请拖动控制条或准心后重试。</string>
+    <string name="overlay_marker_under_control">悬浮条盖住了准心，移开悬浮条后重试。</string>
     <string name="overlay_points_overlap">准心之间至少需要保留 8dp 空隙。</string>
     <string name="overlay_size_would_overlap">当前准心距离过近，不能切换到更大的尺寸。</string>
     <string name="overlay_point_limit">每个脚本最多 10 个准心。</string>
@@ -166,13 +166,10 @@
     <string name="point_settings_mode">点击方式</string>
     <string name="point_mode_loop">循环点击</string>
     <string name="point_mode_always">独立常驻点击</string>
-    <string name="point_mode_loop_short">循环</string>
-    <string name="point_mode_always_short">常驻</string>
     <string name="point_interval_label">该准心间隔（仅常驻点使用，毫秒）</string>
     <string name="loop_interval_label">循环准心统一间隔（毫秒）</string>
     <string name="interval_range_hint">允许范围 10–60000ms，默认 200ms。低间隔不代表严格毫秒周期。</string>
     <string name="interval_invalid_error">请输入 10–60000 之间的整数</string>
-    <string name="overlay_last_click_format">%1$s %2$d ms</string>
 
     <string name="overlay_collapse_description">折叠为图标</string>
     <string name="overlay_expand_description">展开悬浮控制条</string>
@@ -187,7 +184,7 @@
     <string name="notification_text_running">可从通知停止点击，或打开悬浮条操作</string>
     <string name="notification_title_stopped">点击已停止</string>
     <string name="notification_text_stopped">可从通知继续点击，或退出本次会话</string>
-    <string name="notification_stop">停止</string>
+    <string name="notification_stop">暂停</string>
     <string name="notification_continue">继续</string>
     <string name="notification_exit">退出会话</string>
 </resources>

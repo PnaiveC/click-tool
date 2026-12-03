@@ -70,6 +70,7 @@ public final class ClickSessionController implements FloatingOverlay.Listener {
 
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final Map<String, MarkerOverlay> markerOverlays = new LinkedHashMap<>();
+    private final TapDispatchGate tapGate = new TapDispatchGate();
 
     private Host host;
     private FloatingOverlay controlOverlay;
@@ -82,11 +83,8 @@ public final class ClickSessionController implements FloatingOverlay.Listener {
     private int remainingCountdownMs;
     private int clickGeneration;
     private ClickTimeline clickTimeline;
-    private ClickPoint lastDispatchedPoint;
-    private String lastDispatchSummary;
     private StateListener stateListener;
     private Runnable scheduledDispatch;
-    private boolean interactionHeld;
     private boolean rotationMappingAllowed;
     private boolean resumeWhenTargetReturns;
     private int foregroundCheckGeneration;
@@ -189,10 +187,10 @@ public final class ClickSessionController implements FloatingOverlay.Listener {
         finishSession(true);
     }
 
-    public void toggleRunningFromNotification() {
-        if (state == State.RUNNING) {
+    public void setRunningFromNotification(boolean shouldRun) {
+        if (!shouldRun && state == State.RUNNING) {
             stopRunning();
-        } else if (state == State.STOPPED) {
+        } else if (shouldRun && state == State.STOPPED) {
             resumeWhenTargetReturns = true;
             stopReason = getContext().getString(R.string.overlay_waiting_target_resume);
             if (isTargetForeground() && isDeviceInteractiveAndUnlocked()) {
@@ -211,6 +209,7 @@ public final class ClickSessionController implements FloatingOverlay.Listener {
     }
 
     public void onAccessibilityUnavailable() {
+        tapGate.onServiceDisconnected();
         if (!isActive()) {
             return;
         }
@@ -363,7 +362,13 @@ public final class ClickSessionController implements FloatingOverlay.Listener {
             stopReason = getContext().getString(R.string.overlay_rebind_after_rotation);
         }
         render();
-        handler.postDelayed(this::render, 250L);
+        FloatingOverlay overlay = controlOverlay;
+        handler.postDelayed(() -> {
+            if (overlay != null && overlay == controlOverlay) {
+                overlay.clampIntoBounds();
+                render();
+            }
+        }, 250L);
     }
 
     @Override
@@ -420,18 +425,16 @@ public final class ClickSessionController implements FloatingOverlay.Listener {
 
     @Override
     public void onInteractionChanged(boolean interacting) {
-        if (interactionHeld == interacting) {
+        if (!tapGate.setInteractionHeld(interacting, SystemClock.uptimeMillis())
+                || state != State.RUNNING) {
             return;
         }
-        interactionHeld = interacting;
         if (interacting) {
-            if (state == State.RUNNING) {
-                cancelScheduledDispatch();
-                clickGeneration++;
-            }
-            return;
+            cancelScheduledDispatch();
+            clickGeneration++;
+        } else {
+            scheduleNextClick(clickGeneration);
         }
-        handler.post(this::resumeAfterInteraction);
     }
 
     @Override
@@ -681,8 +684,6 @@ public final class ClickSessionController implements FloatingOverlay.Listener {
         state = State.RUNNING;
         clickGeneration++;
         clickTimeline = new ClickTimeline(draft, SystemClock.uptimeMillis());
-        lastDispatchedPoint = null;
-        lastDispatchSummary = "";
         render();
         scheduleNextClick(clickGeneration);
     }
@@ -693,12 +694,10 @@ public final class ClickSessionController implements FloatingOverlay.Listener {
             return;
         }
         stopReason = null;
-        rotationMappingAllowed = false;
+        resumeWhenTargetReturns = false;
         state = State.RUNNING;
         clickGeneration++;
         clickTimeline = new ClickTimeline(draft, SystemClock.uptimeMillis());
-        lastDispatchedPoint = null;
-        lastDispatchSummary = "";
         render();
         scheduleNextClick(clickGeneration);
     }
@@ -706,7 +705,6 @@ public final class ClickSessionController implements FloatingOverlay.Listener {
     private void stopRunning() {
         cancelScheduledDispatch();
         clickGeneration++;
-        rotationMappingAllowed = false;
         resumeWhenTargetReturns = false;
         state = State.STOPPED;
         render();
@@ -721,17 +719,9 @@ public final class ClickSessionController implements FloatingOverlay.Listener {
         render();
     }
 
-    private void resumeAfterInteraction() {
-        if (interactionHeld || state != State.RUNNING || draft == null) {
-            return;
-        }
-        clickGeneration++;
-        clickTimeline = new ClickTimeline(draft, SystemClock.uptimeMillis());
-        scheduleNextClick(clickGeneration);
-    }
-
     private void scheduleNextClick(int generation) {
-        if (state != State.RUNNING || generation != clickGeneration || draft == null) {
+        if (state != State.RUNNING || generation != clickGeneration || !tapGate.isOpen()
+                || scheduledDispatch != null) {
             return;
         }
         if (clickTimeline == null) {
@@ -744,20 +734,15 @@ public final class ClickSessionController implements FloatingOverlay.Listener {
             failRunning(R.string.overlay_script_incomplete);
             return;
         }
-        long delayMs = Math.max(0, task.getDueAtMs() - now);
-        if (delayMs > 0) {
-            scheduledDispatch = () -> {
-                scheduledDispatch = null;
-                dispatchClick(generation);
-            };
-            handler.postDelayed(scheduledDispatch, delayMs);
-        } else {
+        scheduledDispatch = () -> {
+            scheduledDispatch = null;
             dispatchClick(generation);
-        }
+        };
+        handler.postAtTime(scheduledDispatch, tapGate.earliestTapAt(task.getDueAtMs()));
     }
 
     private void dispatchClick(int generation) {
-        if (state != State.RUNNING || generation != clickGeneration || draft == null) {
+        if (state != State.RUNNING || generation != clickGeneration || !tapGate.isOpen()) {
             return;
         }
         if (!isTargetForeground()) {
@@ -783,62 +768,65 @@ public final class ClickSessionController implements FloatingOverlay.Listener {
             failRunning(R.string.overlay_script_incomplete);
             return;
         }
-        if (task.getDueAtMs() > dispatchedAtMs) {
+        if (tapGate.earliestTapAt(task.getDueAtMs()) > dispatchedAtMs) {
             scheduleNextClick(generation);
             return;
         }
         ClickPoint point = task.getPoint();
-        clickTimeline.markDispatched(task, dispatchedAtMs);
-        lastDispatchedPoint = point;
-        lastDispatchSummary = getContext().getString(
-                R.string.overlay_last_click_format,
-                point.isAlways()
-                        ? getContext().getString(R.string.point_mode_always_short)
-                        : getContext().getString(R.string.point_mode_loop_short),
-                point.isAlways() ? point.getIntervalMs() : draft.getLoopIntervalMs()
-        );
         ClickAccessibilityService service = ClickAccessibilityService.getInstance();
         if (service == null) {
             failRunning(R.string.overlay_accessibility_disconnected_running);
             return;
         }
         CoordinateMapper.MappedPoint mapped = mapPoint(point);
-        int x = mapped.getX();
-        int y = mapped.getY();
-        renderControl();
+        if (isMarkerUnderControl(controlOverlay.getBoundsOnScreen(), mapped)) {
+            failRunning(R.string.overlay_marker_under_control);
+            return;
+        }
+        int sequence = tapGate.beginTap();
         boolean dispatched = service.dispatchSingleTap(
-                x,
-                y,
+                mapped.getX(),
+                mapped.getY(),
                 new ClickAccessibilityService.GestureCallback() {
                     @Override
                     public void onCompleted() {
-                        handler.post(() -> {
-                            if (state == State.RUNNING && generation == clickGeneration) {
-                                scheduleNextClick(generation);
-                            }
-                        });
+                        onTapFinished(sequence, generation, false);
                     }
 
                     @Override
                     public void onCancelled() {
-                        handler.post(() -> {
-                            if (generation == clickGeneration) {
-                                failRunning(R.string.overlay_click_cancelled);
-                            }
-                        });
+                        onTapFinished(sequence, generation, true);
                     }
                 }
         );
         if (!dispatched) {
+            tapGate.finishTap(sequence, SystemClock.uptimeMillis());
             failRunning(R.string.overlay_click_unavailable);
+            return;
         }
+        clickTimeline.markDispatched(task, dispatchedAtMs);
+    }
+
+    private void onTapFinished(int sequence, int generation, boolean cancelled) {
+        if (!tapGate.finishTap(sequence, SystemClock.uptimeMillis()) || state != State.RUNNING) {
+            return;
+        }
+        if (cancelled && generation == clickGeneration) {
+            // A hardware touch can cancel the tap before the overlay receives ACTION_DOWN.
+            handler.postDelayed(() -> {
+                if (state == State.RUNNING && generation == clickGeneration) {
+                    failRunning(R.string.overlay_click_cancelled);
+                }
+            }, TapDispatchGate.TOUCH_WINDOW_MS);
+            return;
+        }
+        scheduleNextClick(clickGeneration);
     }
 
     private void failRunning(int messageResource) {
         handler.removeCallbacksAndMessages(null);
         scheduledDispatch = null;
         clickGeneration++;
-        rotationMappingAllowed = false;
         resumeWhenTargetReturns = false;
         state = State.STOPPED;
         stopReason = getContext().getString(messageResource);
@@ -880,7 +868,6 @@ public final class ClickSessionController implements FloatingOverlay.Listener {
         Rect controlBounds = controlOverlay == null
                 ? null
                 : controlOverlay.getBoundsOnScreen();
-        int radius = draft.getMarkerSize().diameterPx(densityDpi()) / 2;
         for (ClickPoint point : draft.getPoints()) {
             CoordinateMapper.MappedPoint mapped = mapPoint(point);
             int x = mapped.getX();
@@ -889,16 +876,22 @@ public final class ClickSessionController implements FloatingOverlay.Listener {
                 stopReason = getContext().getString(R.string.overlay_marker_out_of_bounds);
                 return false;
             }
-            if (controlBounds != null
-                    && Rect.intersects(
-                    controlBounds,
-                    new Rect(x - radius, y - radius, x + radius, y + radius)
-            )) {
+            if (isMarkerUnderControl(controlBounds, mapped)) {
                 stopReason = getContext().getString(R.string.overlay_marker_under_control);
                 return false;
             }
         }
         return true;
+    }
+
+    private boolean isMarkerUnderControl(Rect bounds, CoordinateMapper.MappedPoint point) {
+        if (bounds == null) {
+            return false;
+        }
+        int radius = draft.getMarkerSize().diameterPx(densityDpi()) / 2;
+        int x = point.getX();
+        int y = point.getY();
+        return bounds.intersects(x - radius, y - radius, x + radius, y + radius);
     }
 
     private boolean isTargetForeground() {
@@ -1043,8 +1036,6 @@ public final class ClickSessionController implements FloatingOverlay.Listener {
                         R.string.overlay_running_hint,
                         draft.getLoopIntervalMs(),
                         draft.getAlwaysPointCount(),
-                        lastDispatchedPoint == null ? 0 : lastDispatchedPoint.getOrder(),
-                        lastDispatchSummary,
                         targetDisplay()
                 ));
                 primary = context.getString(R.string.overlay_stop_action);
@@ -1059,7 +1050,7 @@ public final class ClickSessionController implements FloatingOverlay.Listener {
             default:
                 return;
         }
-        controlOverlay.setContent(title, status, hint, primary, secondary);
+        controlOverlay.setContent(title, status, hint, primary, secondary, state == State.RUNNING);
         controlOverlay.setEditingControls(
                 state == State.EDITING,
                 getContext().getString(
@@ -1274,6 +1265,7 @@ public final class ClickSessionController implements FloatingOverlay.Listener {
         handler.removeCallbacksAndMessages(null);
         scheduledDispatch = null;
         clickGeneration++;
+        state = null;
         removeAllMarkers();
         if (controlOverlay != null) {
             controlOverlay.remove();
@@ -1297,11 +1289,9 @@ public final class ClickSessionController implements FloatingOverlay.Listener {
         controlOverlay = null;
         remainingCountdownMs = 0;
         clickTimeline = null;
-        lastDispatchedPoint = null;
-        lastDispatchSummary = null;
         markerOverlays.clear();
         scheduledDispatch = null;
-        interactionHeld = false;
+        tapGate.setInteractionHeld(false, SystemClock.uptimeMillis());
         rotationMappingAllowed = false;
         resumeWhenTargetReturns = false;
     }

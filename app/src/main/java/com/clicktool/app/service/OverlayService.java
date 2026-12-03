@@ -27,8 +27,8 @@ public final class OverlayService extends Service implements ClickSessionControl
             "com.clicktool.app.action.START_RUN";
     public static final String ACTION_EXIT =
             "com.clicktool.app.action.EXIT_SESSION";
-    public static final String ACTION_TOGGLE =
-            "com.clicktool.app.action.TOGGLE_RUNNING";
+    private static final String ACTION_PAUSE = "com.clicktool.app.action.PAUSE_RUNNING";
+    private static final String ACTION_RESUME = "com.clicktool.app.action.RESUME_RUNNING";
     public static final String EXTRA_SCRIPT_ID =
             "com.clicktool.app.extra.SCRIPT_ID";
 
@@ -60,10 +60,12 @@ public final class OverlayService extends Service implements ClickSessionControl
             return START_NOT_STICKY;
         }
 
-        if (ACTION_TOGGLE.equals(action)) {
+        if (ACTION_PAUSE.equals(action) || ACTION_RESUME.equals(action)) {
             ClickSessionController controller = ClickSessionController.getInstance();
             if (controller.isHostedBy(this)) {
-                controller.toggleRunningFromNotification();
+                controller.setRunningFromNotification(ACTION_RESUME.equals(action));
+            } else {
+                stopSelf(startId);
             }
             return START_NOT_STICKY;
         }
@@ -176,15 +178,6 @@ public final class OverlayService extends Service implements ClickSessionControl
                 exitIntent,
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
         );
-        Intent toggleIntent = new Intent(this, OverlayService.class)
-                .setAction(ACTION_TOGGLE);
-        PendingIntent togglePendingIntent = PendingIntent.getService(
-                this,
-                3,
-                toggleIntent,
-                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
-        );
-
         Notification.Builder builder = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
                 ? new Notification.Builder(this, NOTIFICATION_CHANNEL_ID)
                 : new Notification.Builder(this);
@@ -201,13 +194,13 @@ public final class OverlayService extends Service implements ClickSessionControl
             builder.addAction(
                     R.drawable.ic_notification,
                     getString(R.string.notification_stop),
-                    togglePendingIntent
+                    runningAction(ACTION_PAUSE)
             );
         } else if (state == ClickSessionController.State.STOPPED) {
             builder.addAction(
                     R.drawable.ic_notification,
                     getString(R.string.notification_continue),
-                    togglePendingIntent
+                    runningAction(ACTION_RESUME)
             );
         }
         builder.addAction(
@@ -216,6 +209,15 @@ public final class OverlayService extends Service implements ClickSessionControl
                         exitPendingIntent
                 );
         return builder.build();
+    }
+
+    private PendingIntent runningAction(String action) {
+        return PendingIntent.getService(
+                this,
+                3,
+                new Intent(this, OverlayService.class).setAction(action),
+                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
+        );
     }
 
     private int notificationTitle() {

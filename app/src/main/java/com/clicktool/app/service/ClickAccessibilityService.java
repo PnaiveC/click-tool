@@ -57,12 +57,7 @@ public final class ClickAccessibilityService extends AccessibilityService
         }
         String value = packageName.toString();
         if (value.equals(getPackageName())) {
-            String activePackage = readActiveWindowPackage();
-            if (activePackage != null && !activePackage.equals(getPackageName())) {
-                publishForegroundPackage(activePackage);
-            } else if (isOwnActivityWindowActive()) {
-                publishForegroundPackage(null);
-            }
+            publishForegroundPackage(getCurrentForegroundPackage());
             return;
         }
         publishForegroundPackage(value);
@@ -88,24 +83,29 @@ public final class ClickAccessibilityService extends AccessibilityService
     }
 
     public String getCurrentForegroundPackage() {
-        String activeApplicationPackage = readActiveApplicationWindowPackage();
-        if (activeApplicationPackage != null
-                && !activeApplicationPackage.equals(getPackageName())
-                && ("com.android.systemui".equals(foregroundPackage)
-                || "com.android.systemui".equals(activeApplicationPackage))) {
-            foregroundPackage = activeApplicationPackage;
-            return foregroundPackage;
-        }
-        String activePackage = readActiveWindowPackage();
-        if (activePackage != null) {
-            if (!activePackage.equals(getPackageName())) {
-                foregroundPackage = activePackage;
+        String activePackage = readWindowPackage(getRootInActiveWindow());
+        if (activePackage == null
+                || activePackage.equals(getPackageName())
+                || "com.android.systemui".equals(activePackage)
+                || "com.android.systemui".equals(foregroundPackage)) {
+            AccessibilityWindowInfo application = findForegroundApplicationWindow();
+            if (application != null
+                    && (application.isActive()
+                    || activePackage == null
+                    || activePackage.equals(getPackageName()))) {
+                String applicationPackage = readWindowPackage(application.getRoot());
+                if (applicationPackage != null) {
+                    activePackage = applicationPackage;
+                }
             }
+        }
+        if (activePackage != null) {
+            foregroundPackage = activePackage.equals(getPackageName()) ? null : activePackage;
         }
         return foregroundPackage;
     }
 
-    private String readActiveApplicationWindowPackage() {
+    private AccessibilityWindowInfo findForegroundApplicationWindow() {
         List<AccessibilityWindowInfo> windows;
         try {
             windows = getWindows();
@@ -115,53 +115,38 @@ public final class ClickAccessibilityService extends AccessibilityService
         if (windows == null) {
             return null;
         }
+        AccessibilityWindowInfo focusedApplication = null;
         for (AccessibilityWindowInfo window : windows) {
-            if (!window.isActive()
-                    || window.getType() != AccessibilityWindowInfo.TYPE_APPLICATION) {
+            if (window.getType() != AccessibilityWindowInfo.TYPE_APPLICATION) {
                 continue;
             }
-            AccessibilityNodeInfo root = window.getRoot();
-            if (root == null) {
-                continue;
+            if (window.isActive()) {
+                return window;
             }
-            try {
-                CharSequence packageName = root.getPackageName();
-                return packageName == null ? null : packageName.toString();
-            } finally {
-                root.recycle();
+            if (window.isFocused()) {
+                focusedApplication = window;
             }
         }
-        return null;
+        // A non-focusable control overlay can own the active touch while the app keeps focus.
+        return focusedApplication;
     }
 
     public boolean isTargetWindowFullScreen() {
-        List<AccessibilityWindowInfo> windows;
-        try {
-            windows = getWindows();
-        } catch (RuntimeException error) {
-            return false;
-        }
-        if (windows == null) {
+        AccessibilityWindowInfo window = findForegroundApplicationWindow();
+        if (window == null) {
             return false;
         }
         Point display = OverlayGeometry.screenSize(this);
-        for (AccessibilityWindowInfo window : windows) {
-            if (!window.isActive()
-                    || window.getType() != AccessibilityWindowInfo.TYPE_APPLICATION) {
-                continue;
-            }
-            Rect bounds = new Rect();
-            window.getBoundsInScreen(bounds);
-            return OverlayGeometry.isFullScreenWindow(
-                    bounds.left,
-                    bounds.top,
-                    bounds.right,
-                    bounds.bottom,
-                    display.x,
-                    display.y
-            );
-        }
-        return false;
+        Rect bounds = new Rect();
+        window.getBoundsInScreen(bounds);
+        return OverlayGeometry.isFullScreenWindow(
+                bounds.left,
+                bounds.top,
+                bounds.right,
+                bounds.bottom,
+                display.x,
+                display.y
+        );
     }
 
     private void registerScreenReceiver() {
@@ -194,44 +179,16 @@ public final class ClickAccessibilityService extends AccessibilityService
         ClickSessionController.getInstance().onForegroundPackageChanged(packageName);
     }
 
-    private boolean isOwnActivityWindowActive() {
-        List<AccessibilityWindowInfo> windows = getWindows();
-        if (windows == null) {
-            return false;
+    private String readWindowPackage(AccessibilityNodeInfo root) {
+        if (root == null) {
+            return null;
         }
-        for (AccessibilityWindowInfo window : windows) {
-            if (!window.isActive()
-                    || window.getType() != AccessibilityWindowInfo.TYPE_APPLICATION) {
-                continue;
-            }
-            AccessibilityNodeInfo root = window.getRoot();
-            if (root == null) {
-                continue;
-            }
-            try {
-                CharSequence packageName = root.getPackageName();
-                return packageName != null
-                        && getPackageName().contentEquals(packageName);
-            } finally {
-                root.recycle();
-            }
+        try {
+            CharSequence packageName = root.getPackageName();
+            return packageName == null ? null : packageName.toString();
+        } finally {
+            root.recycle();
         }
-        return false;
-    }
-
-    private String readActiveWindowPackage() {
-        AccessibilityNodeInfo root = getRootInActiveWindow();
-        if (root != null) {
-            try {
-                CharSequence packageName = root.getPackageName();
-                if (packageName != null) {
-                    return packageName.toString();
-                }
-            } finally {
-                root.recycle();
-            }
-        }
-        return null;
     }
 
     public boolean dispatchSingleTap(int x, int y, GestureCallback callback) {
